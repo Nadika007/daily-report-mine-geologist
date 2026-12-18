@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f3a5f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Daily Report">
+<title>Daily Report Mine Geologist</title>
+<style>
+  :root{--pri:#1f3a5f;--acc:#e0a526;--bg:#f2f4f7;--card:#fff;--line:#d5dbe3;--txt:#1d2733;--mut:#66727f;
+        --ok:#1e8e4e;--warn:#d98c00;--bad:#c62828}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt);font-size:15px}
+  header{background:var(--pri);color:#fff;padding:14px 16px;position:sticky;top:0;z-index:5;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+  header h1{margin:0;font-size:18px}
+  header small{opacity:.8}
+  main{max-width:760px;margin:0 auto;padding:12px}
+  .card{background:var(--card);border-radius:10px;padding:14px;margin-bottom:12px;border:1px solid var(--line)}
+  .card h2{margin:0 0 10px;font-size:16px;color:var(--pri);display:flex;align-items:center;gap:8px}
+  .card h2 .bar{width:5px;height:18px;background:var(--acc);border-radius:2px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .full{grid-column:1/-1}
+  label{display:block;font-size:12px;font-weight:600;color:var(--mut);margin-bottom:3px}
+  input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font:inherit;background:#fff;color:var(--txt)}
+  textarea{resize:vertical;min-height:54px}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);border-color:var(--acc)}
+  .item{border:1px dashed var(--line);border-radius:8px;padding:10px;margin-bottom:10px;background:#fafbfc}
+  .item-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:700;color:var(--pri)}
+  .btn{border:0;border-radius:8px;padding:11px 14px;font:inherit;font-weight:600;cursor:pointer}
+  .btn-pri{background:var(--pri);color:#fff}
+  .btn-acc{background:var(--acc);color:#1d2733}
+  .btn-ghost{background:#e8ecf1;color:var(--pri)}
+  .btn-del{background:none;color:var(--bad);font-size:13px;padding:4px 6px}
+  .btn-wa{background:#25d366;color:#fff}
+  .btn-mail{background:#3b6fb6;color:#fff}
+  .row{display:flex;flex-wrap:wrap;gap:8px}
+  .row .btn{flex:1 1 140px}
+  .status-pill{display:flex;gap:6px}
+  .status-pill label{flex:1;margin:0;text-align:center;padding:8px 4px;border:1px solid var(--line);border-radius:7px;cursor:pointer;font-size:13px;color:var(--txt);background:#fff}
+  .status-pill input{display:none}
+  .status-pill input:checked+span{font-weight:700}
+  .status-pill label.on-Aman{background:var(--ok);color:#fff;border-color:var(--ok)}
+  .status-pill label.on-Waspada{background:var(--warn);color:#fff;border-color:var(--warn)}
+  .status-pill label.on-Bahaya{background:var(--bad);color:#fff;border-color:var(--bad)}
+  .thumbs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .thumbs div{position:relative}
+  .thumbs img{width:90px;height:68px;object-fit:cover;border-radius:6px;display:block}
+  .thumbs button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--bad);color:#fff;font-size:13px;line-height:22px;padding:0;cursor:pointer}
+  .photo-row{display:flex;align-items:center;gap:8px}
+  .photo-row input{flex:1}
+  #result{display:none}
+  .lt-row{display:grid;grid-template-columns:1.3fr .7fr 2fr auto;gap:6px;margin-bottom:6px;align-items:center}
+  .lt-head{display:grid;grid-template-columns:1.3fr .7fr 2fr auto;gap:6px;font-size:12px;font-weight:600;color:var(--mut);margin-bottom:3px}
+  @media (max-width:520px){.lt-row,.lt-head{grid-template-columns:1fr .8fr auto}.lt-row [data-f=ket]{grid-column:1/3}.lt-head span:nth-child(3){display:none}.lt-row{padding-bottom:6px;border-bottom:1px dashed var(--line)}}
+  #preview{width:100%;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .note{font-size:12px;color:var(--mut);margin-top:6px}
+  #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d2733;color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;display:none;z-index:9}
+  @media (max-width:520px){.grid{grid-template-columns:1fr}}
+  @media (min-width:1000px){main{max-width:1180px}.pair{display:grid;grid-template-columns:3fr 2fr;gap:12px;align-items:start}
+    .pair .lt-row,.pair .lt-head{grid-template-columns:1fr .7fr auto}.pair .lt-row [data-f=ket]{grid-column:1/3}.pair .lt-head span:nth-child(3){display:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Daily Report Mine Geologist</h1>
+  <small>Pengecekan Seam &amp; Geoteknik &middot; draft tersimpan otomatis</small>
+</header>
+
+<main>
+  <!-- IDENTITAS -->
+  <section class="card">
+    <h2><span class="bar"></span>Identitas</h2>
+    <div class="grid">
+      <div><label>Tanggal</label><input type="date" id="tanggal" data-k></div>
+      <div><label>Shift</label>
+        <select id="shift" data-k><option>Siang</option><option>Malam</option></select></div>
+      <div><label>Nama Geologist</label><input id="nama" placeholder="Nama lengkap" data-k></div>
+      <div><label>Pit / Area</label><input id="area" placeholder="cth: Pit 3 Blok B" data-k></div>
+    </div>
+  </section>
+
+  <div class="pair">
+  <!-- SEAM -->
+  <section class="card">
+    <h2><span class="bar"></span>Pengecekan Seam</h2>
+    <div id="seamList"></div>
+    <button class="btn btn-ghost" type="button" onclick="addSeam()">+ Tambah Seam</button>
+  </section>
+
+    <!-- PROFIL LITOLOGI -->
+    <section class="card">
+      <h2><span class="bar"></span>Profil Litologi <small style="font-weight:400;color:var(--mut);font-size:12px">(opsional)</small></h2>
+      <div style="margin-bottom:8px"><label>Lokasi / Titik Profil</label>
+        <input id="litoLok" placeholder="cth: Highwall Pit 3 Blok B, RL 45" data-k></div>
+      <div class="lt-head"><span>Litologi (atas ke bawah)</span><span>Tebal (m)</span><span>Keterangan</span><span></span></div>
+      <div id="litoList"></div>
+      <button class="btn btn-ghost" type="button" onclick="addLito()">+ Tambah Lapisan</button>
+      <p class="note">Isi lapisan berurutan dari atas ke bawah. Kedalaman dihitung otomatis dari tebal.</p>
+    </section>
+  </div>
+
+  <!-- GEOTEKNIK -->
+  <section class="card">
+    <h2><span class="bar"></span>Pengecekan Geoteknik</h2>
+    <div class="status-pill" id="isuPill" style="margin-bottom:10px">
+      <label><input type="radio" name="geoIsu" value="Ada" checked><span>Ada isu geoteknik</span></label>
+      <label><input type="radio" name="geoIsu" value="Tidak"><span>Tidak ada isu geoteknik</span></label>
+    </div>
+    <div id="geoWrap">
+      <div id="geoList"></div>
+      <button class="btn btn-ghost" type="button" onclick="addGeo()">+ Tambah Lokasi Lereng</button>
+    </div>
+  </section>
+
+
+  <!-- CATATAN -->
+  <section class="card">
+    <h2><span class="bar"></span>Catatan Umum</h2>
+    <textarea id="catatan" placeholder="Opsional: kendala, koordinasi, rencana besok" data-k></textarea>
+  </section>
+
+  <div class="row" style="margin-bottom:12px">
+    <button class="btn btn-pri" type="button" onclick="generate()">Buat Gambar Report</button>
+    <button class="btn btn-ghost" type="button" onclick="resetForm()">Kosongkan Form</button>
+  </div>
+
+  <!-- HASIL -->
+  <section class="card" id="result">
+    <h2><span class="bar"></span>Hasil Report</h2>
+    <img id="preview" alt="Preview report">
+    <div class="row" style="margin-top:10px">
+      <button class="btn btn-acc" type="button" onclick="shareImage()">Bagikan Gambar</button>
+      <button class="btn btn-ghost" type="button" onclick="downloadImage()">Download PNG</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn btn-wa" type="button" onclick="sendWA()">Kirim Teks ke WA</button>
+      <button class="btn btn-mail" type="button" onclick="sendMail()">Kirim via Email</button>
+    </div>
+    <p class="note">Di HP: <b>Bagikan Gambar</b> membuka menu share (WhatsApp, Gmail, dll) dengan gambar terlampir.
+      Di PC: klik <b>Download PNG</b>, lalu lampirkan gambar di WhatsApp Web / email. Tombol WA dan Email mengirim ringkasan teks.</p>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+const KEY = 'mg_daily_report_v1';
+let photos = {}; // id -> [dataURL] (dikompres)
+const MAXPH = 6;
+let lastBlob = null;
+
+/* ---------- Template item ---------- */
+function seamHTML(id){
+  return `<div class="item" data-type="seam" data-id="${id}">
+    <div class="item-head"><span class="ttl">Seam</span><button class="btn btn-del" type="button" onclick="removeItem('${id}')">Hapus</button></div>
+    <div class="grid">
+      <div><label>Nama Seam</label><input data-f="seam" placeholder="cth: Seam C1"></div>
+      <div><label>Lokasi / Blok</label><input data-f="lokasi" placeholder="cth: Blok B, RL 45"></div>
+      <div><label>Koordinat X (Easting)</label><input data-f="x" type="number" step="0.01" inputmode="decimal" placeholder="cth: 345678.50"></div>
+      <div><label>Koordinat Y (Northing)</label><input data-f="y" type="number" step="0.01" inputmode="decimal" placeholder="cth: 9876543.20"></div>
+      <div><label>Tebal (m)</label><input data-f="tebal" type="number" step="0.01" inputmode="decimal"></div>
+      <div><label>Dip / Strike</label><input data-f="dipstrike" placeholder="cth: 8° / N045°E"></div>
+      <div class="full"><label>Kondisi Kontak</label>
+        <select data-f="kontak"><option>Bersih</option><option>Dilusi ringan</option><option>Dilusi berat</option><option>Parting / sisipan</option></select></div>
+      <div class="full"><label>Catatan</label><textarea data-f="catatan" placeholder="cth: ada parting clay 10 cm"></textarea></div>
+      <div class="full"><label>Foto (opsional, maks 6)</label>
+        <div class="photo-row"><input type="file" accept="image/*" multiple onchange="loadPhoto(this,'${id}')"></div>
+        <div class="thumbs" id="th_${id}"></div></div>
+    </div></div>`;
+}
+function geoHTML(id){
+  return `<div class="item" data-type="geo" data-id="${id}">
+    <div class="item-head"><span class="ttl">Lereng</span><button class="btn btn-del" type="button" onclick="removeItem('${id}')">Hapus</button></div>
+    <div class="grid">
+      <div class="full"><label>Lokasi Lereng</label><input data-f="lokasi" placeholder="cth: Highwall Pit 3 Utara, RL 30-60"></div>
+      <div><label>Crack / Retakan</label>
+        <select data-f="crack"><option>Tidak ada</option><option>Crack minor</option><option>Tension crack</option></select></div>
+      <div><label>Rembesan Air</label>
+        <select data-f="air"><option>Tidak ada</option><option>Basah / lembab</option><option>Mengalir</option></select></div>
+      <div class="full"><label>Status Kestabilan</label>
+        <div class="status-pill">
+          ${['Aman','Waspada','Bahaya'].map(s=>`<label><input type="radio" name="st_${id}" value="${s}" data-f="status" ${s==='Aman'?'checked':''}><span>${s}</span></label>`).join('')}
+        </div></div>
+      <div class="full"><label>Rekomendasi</label><textarea data-f="rekom" placeholder="cth: pasang patok monitoring, batasi akses alat"></textarea></div>
+      <div class="full"><label>Foto (opsional, maks 6)</label>
+        <div class="photo-row"><input type="file" accept="image/*" multiple onchange="loadPhoto(this,'${id}')"></div>
+        <div class="thumbs" id="th_${id}"></div></div>
+    </div></div>`;
+}
+const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+function addSeam(data){ addItem('seamList', seamHTML, 's', data); }
+function addGeo(data){ addItem('geoList', geoHTML, 'g', data); }
+function addItem(listId, tpl, prefix, data){
+  const id = data && data.id || uid(prefix);
+  document.getElementById(listId).insertAdjacentHTML('beforeend', tpl(id));
+  const el = document.querySelector(`[data-id="${id}"]`);
+  if (data) fillItem(el, data);
+  if (data && data.photo){ photos[id] = [].concat(data.photo); showThumb(id); }
+  wireItem(el); renumber(); paintStatus(el);
+  if (!data) save();
+}
+function removeItem(id){
+  if(!confirm('Hapus item ini?')) return;
+  document.querySelector(`[data-id="${id}"]`).remove(); delete photos[id]; renumber(); save();
+}
+function renumber(){
+  document.querySelectorAll('#seamList .item').forEach((e,i)=>e.querySelector('.ttl').textContent='Seam #'+(i+1));
+  document.querySelectorAll('#geoList .item').forEach((e,i)=>e.querySelector('.ttl').textContent='Lereng #'+(i+1));
+}
+function wireItem(el){
+  el.addEventListener('input', e=>{
+    paintStatus(el); save();
+  });
+  el.addEventListener('change', ()=>{ paintStatus(el); save(); });
+}
+function paintStatus(el){
+  el.querySelectorAll('.status-pill label').forEach(l=>{
+    const i=l.querySelector('input'); l.className = i.checked ? 'on-'+i.value : '';
+  });
+}
+
+/* ---------- Data ---------- */
+function readItem(el){
+  const o = {id: el.dataset.id};
+  el.querySelectorAll('[data-f]').forEach(i=>{
+    if (i.type==='radio'){ if(i.checked) o[i.dataset.f]=i.value; }
+    else o[i.dataset.f]=i.value.trim();
+  });
+  return o;
+}
+function fillItem(el, d){
+  el.querySelectorAll('[data-f]').forEach(i=>{
+    const v=d[i.dataset.f]; if(v===undefined) return;
+    if(i.type==='radio') i.checked = (i.value===v); else i.value=v;
+  });
+}
+function collect(){
+  const g = id => document.getElementById(id).value.trim();
+  return {
+    geoIsu:getIsu(),
+    tanggal:g('tanggal'), shift:g('shift'), nama:g('nama'), area:g('area'), catatan:g('catatan'), litoLok:g('litoLok'), lito:readLito(),
+    seams:[...document.querySelectorAll('#seamList .item')].map(readItem),
+    geos:getIsu()==='Tidak' ? [] : [...document.querySelectorAll('#geoList .item')].map(readItem)
+  };
+}
+function getIsu(){ return document.querySelector('input[name=geoIsu]:checked').value; }
+function setIsu(v){ document.querySelectorAll('input[name=geoIsu]').forEach(i=>i.checked=(i.value===v)); paintIsu(); }
+function paintIsu(){
+  const v=getIsu();
+  document.querySelectorAll('#isuPill label').forEach(l=>{ const i=l.querySelector('input'); l.className=i.checked?(i.value==='Ada'?'on-Waspada':'on-Aman'):''; });
+  document.getElementById('geoWrap').style.display = v==='Tidak' ? 'none' : 'block';
+}
+document.querySelectorAll('input[name=geoIsu]').forEach(i=>i.addEventListener('change',()=>{ paintIsu(); save(); }));
+function save(){
+  const d = collect();
+  try{
+    d.geos=[...document.querySelectorAll('#geoList .item')].map(readItem); // simpan isian walau disembunyikan
+    const withPhotos = JSON.parse(JSON.stringify(d));
+    [...withPhotos.seams, ...withPhotos.geos].forEach(x=>{ if(photos[x.id]&&photos[x.id].length) x.photo=photos[x.id]; });
+    localStorage.setItem(KEY, JSON.stringify(withPhotos));
+  }catch(e){ // kuota penuh: simpan tanpa foto
+    try{ localStorage.setItem(KEY, JSON.stringify(d)); }catch(_){}
+    if(!save._warned){ save._warned=1; toast('Memori draft penuh: foto tidak ikut tersimpan di draft, tapi tetap masuk ke gambar report'); }
+  }
+}
+function load(){
+  let d=null; try{ d=JSON.parse(localStorage.getItem(KEY)); }catch(e){}
+  setIsu(d && d.geoIsu || 'Ada');
+  const today = new Date(); today.setMinutes(today.getMinutes()-today.getTimezoneOffset());
+  if(!d){ document.getElementById('tanggal').value = today.toISOString().slice(0,10); addSeam(); addGeo(); return; }
+  ['tanggal','shift','nama','area','catatan','litoLok'].forEach(k=>{ if(d[k]!==undefined) document.getElementById(k).value=d[k]; });
+  (d.lito||[]).forEach(r=>addLito(r));
+  (d.seams||[]).forEach(s=>addSeam(s)); (d.geos||[]).forEach(s=>addGeo(s));
+  if(!(d.seams||[]).length) addSeam(); if(!(d.geos||[]).length) addGeo();
+}
+function resetForm(){
+  if(!confirm('Kosongkan semua isian? Nama dan area tetap disimpan.')) return;
+  const keep = {nama:document.getElementById('nama').value, area:document.getElementById('area').value};
+  localStorage.removeItem(KEY); photos={};
+  document.getElementById('seamList').innerHTML=''; document.getElementById('geoList').innerHTML='';
+  document.getElementById('catatan').value=''; document.getElementById('litoLok').value=''; document.getElementById('litoList').innerHTML='';
+  load(); document.getElementById('nama').value=keep.nama; document.getElementById('area').value=keep.area; save();
+  document.getElementById('result').style.display='none';
+}
+document.querySelectorAll('[data-k]').forEach(i=>{ i.addEventListener('input',save); i.addEventListener('change',save); });
+
+/* ---------- Foto (dikompres agar ringan) ---------- */
+function loadPhoto(input, id){
+  const list = photos[id] = photos[id] || [];
+  const files=[...input.files].slice(0, Math.max(0, MAXPH-list.length));
+  if(input.files.length>files.length) toast('Maksimal '+MAXPH+' foto per item');
+  input.value='';
+  files.forEach(f=>{
+    const img=new Image(), url=URL.createObjectURL(f);
+    img.onload=()=>{
+      const max=800, sc=Math.min(1, max/Math.max(img.width,img.height));
+      const c=document.createElement('canvas'); c.width=img.width*sc; c.height=img.height*sc;
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      list.push(c.toDataURL('image/jpeg',0.68)); URL.revokeObjectURL(url); showThumb(id); save();
+    };
+    img.src=url;
+  });
+}
+function removePhoto(id,i){ photos[id].splice(i,1); showThumb(id); save(); }
+function showThumb(id){
+  const t=document.getElementById('th_'+id); if(!t) return;
+  t.innerHTML=(photos[id]||[]).map((src,i)=>`<div><img src="${src}"><button type="button" title="Hapus foto" onclick="removePhoto('${id}',${i})">&times;</button></div>`).join('');
+}
+
+/* ---------- Gambar report (Canvas) ---------- */
+let W=1080; const P=40, FONT='system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
+const C={pri:'#1f3a5f',acc:'#e0a526',txt:'#1d2733',mut:'#66727f',line:'#d5dbe3',bg:'#f2f4f7',Aman:'#1e8e4e',Waspada:'#d98c00',Bahaya:'#c62828'};
+function fmtDate(s){
+  if(!s) return '-';
+  const d=new Date(s+'T00:00:00');
+  return d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+}
+function wrap(ctx, text, maxW){
+  const out=[]; (text||'').split('\n').forEach(par=>{
+    let line=''; par.split(' ').forEach(w=>{
+      const t=line?line+' '+w:w;
+      if(ctx.measureText(t).width>maxW && line){ out.push(line); line=w; } else line=t;
+    }); out.push(line);
+  }); return out;
+}
+function loadImg(src){ return new Promise(r=>{ const i=new Image(); i.onload=()=>r(i); i.onerror=()=>r(null); i.src=src; }); }
+function rr(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x,y,w,h,r) : ctx.rect(x,y,w,h); }
+
+async function drawReport(d){
+  const lito=d.lito.filter(r=>parseFloat(r.tebal)>0);
+  W = lito.length ? 1440 : 1080;
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=8000;
+  const ctx=cv.getContext('2d');
+  ctx.fillStyle=C.bg; ctx.fillRect(0,0,W,cv.height);
+  ctx.textBaseline='top';
+  let y=0;
+
+  // Header
+  ctx.fillStyle=C.pri; ctx.fillRect(0,0,W,180);
+  ctx.fillStyle=C.acc; ctx.fillRect(0,180,W,8);
+  ctx.fillStyle='#fff'; ctx.font=`700 40px ${FONT}`; ctx.fillText('DAILY REPORT MINE GEOLOGIST',P,32);
+  ctx.font=`400 26px ${FONT}`; ctx.fillText(fmtDate(d.tanggal)+'  |  Shift '+(d.shift||'-'),P,88);
+  ctx.fillText('Geologist: '+(d.nama||'-')+'   |   Area: '+(d.area||'-'),P,128);
+  y=212;
+
+  const head=(t,x,yy)=>{ ctx.fillStyle=C.acc; ctx.fillRect(x,yy+4,8,32); ctx.fillStyle=C.pri; ctx.font=`700 30px ${FONT}`; ctx.fillText(t,x+20,yy+4); };
+  const section=(t)=>{ head(t,P,y); y+=56; };
+  const kv=(x,yy,k,v,w)=>{ ctx.fillStyle=C.mut; ctx.font=`600 20px ${FONT}`; ctx.fillText(k,x,yy);
+    ctx.fillStyle=C.txt; ctx.font=`600 25px ${FONT}`; const ls=wrap(ctx,v||'-',w); ls.forEach((l,i)=>ctx.fillText(l,x,yy+26+i*32)); return 26+ls.length*32; };
+
+  // card generik: fields = array baris [[k,v],[k,v]] ; teks panjang di bawah
+  async function card(title, rows, longs, photoList, badge, cx=P, cw=W-2*P){
+    const pad=24, innerW=cw-2*pad;
+    const ims=(await Promise.all((photoList||[]).map(loadImg))).filter(Boolean);
+    const gap=12, per=cw>700?3:2, pw=(innerW-gap*(per-1))/per, ph=pw*0.75, prow=Math.ceil(ims.length/per);
+    // ukur dulu
+    ctx.font=`600 25px ${FONT}`;
+    let h=pad+(title?44:0);
+    rows.forEach(r=>{ const colW=(innerW-20)/r.length; h+=Math.max(...r.map(([k,v])=>26+wrap(ctx,v||'-',colW).length*32))+14; });
+    longs.forEach(([k,v])=>{ if(v) h+=26+wrap(ctx,v,innerW).length*32+14; });
+    if(prow) h+=prow*(ph+gap)+6;
+    h+=pad-14;
+    // gambar
+    ctx.fillStyle='#fff'; rr(ctx,cx,y,cw,h,14); ctx.fill(); ctx.strokeStyle=C.line; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle=C.pri; ctx.font=`700 27px ${FONT}`; if(title) ctx.fillText(title,cx+pad,y+pad);
+    if(badge){ ctx.font=`700 24px ${FONT}`; const bw=ctx.measureText(badge).width+36, bx=cx+pad+innerW-bw;
+      ctx.fillStyle=C[badge]||C.mut; rr(ctx,bx,y+pad-4,bw,40,20); ctx.fill(); ctx.fillStyle='#fff'; ctx.fillText(badge,bx+18,y+pad+4); }
+    let yy=y+pad+(title?48:0);
+    rows.forEach(r=>{ const colW=(innerW-20)/r.length; let mh=0;
+      r.forEach(([k,v],i)=>{ mh=Math.max(mh,kv(cx+pad+i*(colW+20),yy,k,v,colW)); }); yy+=mh+14; });
+    longs.forEach(([k,v])=>{ if(v) yy+=kv(cx+pad,yy,k,v,innerW)+14; });
+    ims.forEach((im,i)=>{
+      const px=cx+pad+(i%per)*(pw+gap), py=yy+6+Math.floor(i/per)*(ph+gap);
+      const sc=Math.max(pw/im.width, ph/im.height), sw=pw/sc, sh=ph/sc;
+      ctx.save(); rr(ctx,px,py,pw,ph,10); ctx.clip();
+      ctx.drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,px,py,pw,ph); ctx.restore();
+    });
+    y+=h+18;
+  }
+
+  // Seam
+  const GAP=24, RW=lito.length?560:0, LW=W-2*P-(RW?RW+GAP:0), y0=y;
+  head('PENGECEKAN SEAM',P,y); y+=56;
+  if(!d.seams.length){ ctx.fillStyle=C.mut; ctx.font=`400 24px ${FONT}`; ctx.fillText('Tidak ada data.',P,y); y+=44; }
+  for(const s of d.seams){
+    await card((s.seam||'Seam')+(s.lokasi?' · '+s.lokasi:''),
+      [[['Koordinat X',s.x],['Koordinat Y',s.y],['Tebal (m)',s.tebal]],
+       [['Dip / Strike',s.dipstrike],['Kondisi Kontak',s.kontak]]],
+      [['Catatan',s.catatan]], photos[s.id], null, P, LW);
+  }
+  if(RW){ const rx=P+LW+GAP; head('PROFIL LITOLOGI',rx,y0); y=Math.max(y, y0+56+drawLito(rx,RW,y0+56)+18); }
+  y+=10;
+  // Geoteknik
+  section('PENGECEKAN GEOTEKNIK');
+  if(d.geoIsu==='Tidak'){
+    ctx.fillStyle='#e8f5ee'; rr(ctx,P,y,W-2*P,84,14); ctx.fill(); ctx.strokeStyle=C.Aman; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle=C.Aman; ctx.beginPath(); ctx.arc(P+48,y+42,18,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(P+39,y+42); ctx.lineTo(P+46,y+50); ctx.lineTo(P+58,y+34); ctx.stroke();
+    ctx.fillStyle=C.Aman; ctx.font=`700 28px ${FONT}`; ctx.fillText('Tidak ada isu geoteknik',P+84,y+26); y+=102;
+  } else if(!d.geos.length){ ctx.fillStyle=C.mut; ctx.font=`400 24px ${FONT}`; ctx.fillText('Tidak ada data.',P,y); y+=44; }
+  for(const g of d.geos){
+    await card(g.lokasi||'Lereng',
+      [[['Crack / Retakan',g.crack],['Rembesan Air',g.air]]],
+      [['Rekomendasi',g.rekom]], photos[g.id], g.status||'Aman');
+  }
+  // Profil litologi (kolom kanan, di samping seam)
+  function drawLito(cx, cw, y){
+    const pad=24, colX=cx+pad+92, colW=120, tx=colX+colW+24, tw=cx+cw-pad-tx;
+    const T=lito.reduce((a,r)=>a+parseFloat(r.tebal),0), target=Math.min(720,Math.max(300,lito.length*70));
+    ctx.font=`400 22px ${FONT}`;
+    const L=lito.map(r=>{ const kl=r.ket?wrap(ctx,r.ket,tw):[]; return {r, kl, h:Math.max(parseFloat(r.tebal)/T*target, 66+kl.length*28+12, 66)}; });
+    ctx.font=`700 27px ${FONT}`; const tl=d.litoLok?wrap(ctx,d.litoLok,cw-2*pad):[]; const top=tl.length*34+(tl.length?12:0), colH=L.reduce((a,x)=>a+x.h,0), h=pad+top+10+colH+56;
+    ctx.fillStyle='#fff'; rr(ctx,cx,y,cw,h,14); ctx.fill(); ctx.strokeStyle=C.line; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle=C.pri; ctx.font=`700 27px ${FONT}`; tl.forEach((l,i)=>ctx.fillText(l,cx+pad,y+pad+i*34));
+    let yy=y+pad+top+10, depth=0;
+    const tick=(v,yv)=>{ ctx.fillStyle=C.mut; ctx.font=`600 19px ${FONT}`; ctx.textAlign='right'; ctx.fillText(v.toFixed(2)+' m',colX-10,yv-10); ctx.textAlign='left';
+      ctx.strokeStyle=C.mut; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(colX-6,yv); ctx.lineTo(colX,yv); ctx.stroke(); };
+    tick(0,yy);
+    L.forEach(({r,kl,h:lh})=>{
+      litoFill(ctx,r.lit,colX,yy,colW,lh);
+      ctx.strokeStyle='#1d2733'; ctx.lineWidth=1.5; ctx.strokeRect(colX,yy,colW,lh);
+      const d0=depth; depth+=parseFloat(r.tebal);
+      ctx.fillStyle=C.txt; ctx.font=`700 24px ${FONT}`; ctx.fillText(r.lit,tx,yy+8);
+      const lw=ctx.measureText(r.lit).width; ctx.fillStyle=C.mut; ctx.font=`600 21px ${FONT}`;
+      ctx.fillText(`${parseFloat(r.tebal).toFixed(2)} m  (${d0.toFixed(2)}–${depth.toFixed(2)} m)`,tx,yy+38);
+      ctx.fillStyle=C.txt; ctx.font=`400 22px ${FONT}`; kl.forEach((l,i)=>ctx.fillText(l,tx,yy+66+i*28));
+      ctx.strokeStyle=C.line; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(colX+colW,yy+lh); ctx.lineTo(cx+cw-pad,yy+lh); ctx.stroke(); ctx.setLineDash([]);
+      yy+=lh; tick(depth,yy);
+    });
+    ctx.fillStyle=C.mut; ctx.font=`600 20px ${FONT}`; ctx.fillText('Total '+T.toFixed(2)+' m · skematik',colX-60,yy+14);
+    return h;
+  }
+  if(d.catatan){ y+=10; section('CATATAN UMUM'); await card('',[],[['',d.catatan]],null,null); }
+
+  // Footer
+  y+=6; ctx.fillStyle=C.mut; ctx.font=`400 20px ${FONT}`;
+  ctx.fillText('Dibuat '+new Date().toLocaleString('id-ID'),P,y); y+=50;
+
+  const out=document.createElement('canvas'); out.width=W; out.height=y;
+  out.getContext('2d').drawImage(cv,0,0);
+  return out;
+}
+
+async function generate(){
+  const d=collect();
+  if(!d.nama || !d.area){ toast('Isi Nama Geologist dan Pit/Area dulu'); return; }
+  const cv=await drawReport(d);
+  lastBlob=await new Promise(r=>cv.toBlob(r,'image/png'));
+  document.getElementById('preview').src=URL.createObjectURL(lastBlob);
+  const res=document.getElementById('result'); res.style.display='block';
+  res.scrollIntoView({behavior:'smooth'});
+}
+function fileName(){ const d=collect(); return `DailyReport_${d.tanggal||'tanggal'}_${(d.area||'area').replace(/\W+/g,'-')}_${d.shift}.png`; }
+function downloadImage(){
+  if(!lastBlob) return;
+  const a=document.createElement('a'); a.href=URL.createObjectURL(lastBlob); a.download=fileName(); a.click();
+}
+async function shareImage(){
+  if(!lastBlob) return;
+  const file=new File([lastBlob],fileName(),{type:'image/png'});
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file], title:'Daily Report Mine Geologist', text:summaryText()}); }
+    catch(e){ if(e.name!=='AbortError') toast('Gagal membagikan, gunakan Download PNG'); }
+  } else { downloadImage(); toast('Browser ini belum mendukung share gambar. Gambar sudah di-download, lampirkan manual.'); }
+}
+
+/* ---------- Ringkasan teks (untuk WA / email) ---------- */
+function summaryText(){
+  const d=collect(); const L=[];
+  L.push('*DAILY REPORT MINE GEOLOGIST*');
+  L.push(`${fmtDate(d.tanggal)} | Shift ${d.shift}`);
+  L.push(`Geologist: ${d.nama||'-'} | Area: ${d.area||'-'}`);
+  L.push('', '*Pengecekan Seam*');
+  d.seams.forEach((s,i)=>L.push(`${i+1}. ${s.seam||'-'}${s.lokasi?' ('+s.lokasi+')':''}: X ${s.x||'-'} Y ${s.y||'-'}, tebal ${s.tebal||'-'} m, dip/strike ${s.dipstrike||'-'}, kontak ${s.kontak}${s.catatan?'. '+s.catatan:''}`));
+  L.push('', '*Pengecekan Geoteknik*');
+  if(d.geoIsu==='Tidak') L.push('Tidak ada isu geoteknik');
+  d.geos.forEach((g,i)=>L.push(`${i+1}. ${g.lokasi||'-'}: [${(g.status||'Aman').toUpperCase()}] crack ${g.crack}, air ${g.air}${g.rekom?'. Rekomendasi: '+g.rekom:''}`));
+  const lt=d.lito.filter(r=>parseFloat(r.tebal)>0);
+  if(lt.length){ L.push('', '*Profil Litologi*'+(d.litoLok?' ('+d.litoLok+')':'')); let dp=0;
+    lt.forEach(r=>{ const a=dp; dp+=parseFloat(r.tebal); L.push(`${a.toFixed(2)}–${dp.toFixed(2)} m: ${r.lit} (${parseFloat(r.tebal).toFixed(2)} m)${r.ket?' - '+r.ket:''}`); }); }
+  if(d.catatan) L.push('', '*Catatan:* '+d.catatan);
+  return L.join('\n');
+}
+function sendWA(){ window.open('https://wa.me/?text='+encodeURIComponent(summaryText()),'_blank'); }
+function sendMail(){
+  const d=collect();
+  const subj=`Daily Report Mine Geologist - ${d.tanggal} - ${d.area} (Shift ${d.shift})`;
+  location.href='mailto:?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(summaryText().replace(/\*/g,'')+'\n\n(Lampirkan gambar PNG report)');
+}
+function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none',3500); }
+
+/* ---------- Profil litologi ---------- */
+const LITO={'Top soil':['#8d6e4f','dot'],'Overburden':['#b8a07a','none'],'Sandstone':['#f2d675','dot'],'Siltstone':['#c9cf9a','dash'],
+  'Claystone':['#b9bec4','line'],'Carbonaceous clay':['#6b6b6b','line'],'Batubara':['#1d1d1d','none'],'Lainnya':['#e6e6e6','none']};
+try{ localStorage.removeItem('mg_sketch_v1'); }catch(e){}
+function litoFill(c,lit,x,y,w,h){
+  const [col,pat]=LITO[lit]||LITO['Lainnya'];
+  c.fillStyle=col; c.fillRect(x,y,w,h);
+  c.save(); c.beginPath(); c.rect(x,y,w,h); c.clip(); c.fillStyle=c.strokeStyle='rgba(0,0,0,.45)'; c.lineWidth=1.2;
+  if(pat==='dot') for(let yy=y+6;yy<y+h;yy+=12) for(let xx=x+(Math.round((yy-y)/12)%2?12:6);xx<x+w;xx+=12){ c.beginPath(); c.arc(xx,yy,1.6,0,7); c.fill(); }
+  if(pat==='line') for(let yy=y+8;yy<y+h;yy+=10){ c.beginPath(); c.moveTo(x,yy); c.lineTo(x+w,yy); c.stroke(); }
+  if(pat==='dash') for(let yy=y+8;yy<y+h;yy+=12) for(let xx=x+(Math.round((yy-y)/12)%2?4:14);xx<x+w;xx+=22){ c.beginPath(); c.moveTo(xx,yy); c.lineTo(xx+10,yy); c.stroke(); }
+  c.restore();
+}
+function addLito(r){
+  const el=document.createElement('div'); el.className='lt-row';
+  el.innerHTML=`<select data-f="lit">${Object.keys(LITO).map(k=>`<option>${k}</option>`).join('')}</select>
+    <input data-f="tebal" type="number" step="0.01" min="0" inputmode="decimal" placeholder="m">
+    <input data-f="ket" placeholder="cth: abu-abu, lunak">
+    <button type="button" class="btn btn-del" title="Hapus lapisan">✕</button>`;
+  if(r) ['lit','tebal','ket'].forEach(k=>{ if(r[k]!==undefined) el.querySelector(`[data-f=${k}]`).value=r[k]; });
+  el.querySelector('button').onclick=()=>{ el.remove(); save(); };
+  el.addEventListener('input',e=>{ e.stopPropagation(); save(); }); el.addEventListener('change',save);
+  document.getElementById('litoList').appendChild(el); if(!r) save();
+}
+function readLito(){ return [...document.querySelectorAll('#litoList .lt-row')].map(el=>({lit:el.querySelector('[data-f=lit]').value, tebal:el.querySelector('[data-f=tebal]').value.trim(), ket:el.querySelector('[data-f=ket]').value.trim()})); }
+
+load();
+</script>
+</body>
+</html>
