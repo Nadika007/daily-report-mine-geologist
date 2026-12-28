@@ -492,7 +492,7 @@ function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.
 
 /* ---------- Profil litologi ---------- */
 const LITO={'Top soil':['#8d6e4f','dot'],'Overburden':['#b8a07a','none'],'Sandstone':['#f2d675','dot'],'Siltstone':['#c9cf9a','dash'],
-  'Claystone':['#b9bec4','line'],'Carbonaceous clay':['#6b6b6b','line'],'Batubara':['#1d1d1d','none'],'Lainnya':['#e6e6e6','none']};
+  'Claystone':['#b9bec4','line'],'Carbonaceous clay':['#6b6b6b','line'],'Batubara':['#1d1d1d','none'],'Batubara damar':['#3b3835','dull'],'Lainnya':['#e6e6e6','none']};
 try{ localStorage.removeItem('mg_sketch_v1'); }catch(e){}
 function litoFill(c,lit,x,y,w,h){
   const [col,pat]=LITO[lit]||LITO['Lainnya'];
@@ -501,6 +501,7 @@ function litoFill(c,lit,x,y,w,h){
   if(pat==='dot') for(let yy=y+6;yy<y+h;yy+=12) for(let xx=x+(Math.round((yy-y)/12)%2?12:6);xx<x+w;xx+=12){ c.beginPath(); c.arc(xx,yy,1.6,0,7); c.fill(); }
   if(pat==='line') for(let yy=y+8;yy<y+h;yy+=10){ c.beginPath(); c.moveTo(x,yy); c.lineTo(x+w,yy); c.stroke(); }
   if(pat==='dash') for(let yy=y+8;yy<y+h;yy+=12) for(let xx=x+(Math.round((yy-y)/12)%2?4:14);xx<x+w;xx+=22){ c.beginPath(); c.moveTo(xx,yy); c.lineTo(xx+10,yy); c.stroke(); }
+  if(pat==='dull'){ c.fillStyle='rgba(255,255,255,.10)'; for(let yy=y+5;yy<y+h;yy+=9) for(let xx=x+(Math.round((yy-y)/9)%2?4:9);xx<x+w;xx+=10) c.fillRect(xx,yy,2,2); }
   c.restore();
 }
 function addLito(r){
