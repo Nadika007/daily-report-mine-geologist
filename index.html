@@ -202,7 +202,7 @@ function seamHTML(id){
       <div><label>Koordinat X (Easting)</label><input data-f="x" type="number" step="0.01" inputmode="decimal" placeholder="cth: 345678.50"></div>
       <div><label>Koordinat Y (Northing)</label><input data-f="y" type="number" step="0.01" inputmode="decimal" placeholder="cth: 9876543.20"></div>
       <div><label>Tebal (m)</label><input data-f="tebal" type="number" step="0.01" inputmode="decimal"></div>
-      <div><label>Dip / Strike</label><input data-f="dipstrike" placeholder="cth: 8° / N045°E"></div>
+      <div><label>Strike / Dip</label><input data-f="strikedip" placeholder="cth: N045°E / 8°"></div>
       <div class="full"><label>Kondisi Kontak</label>
         <select data-f="kontak"><option>Bersih</option><option>Dilusi ringan</option><option>Dilusi berat</option><option>Parting / sisipan</option></select></div>
       <div class="full"><label>Catatan</label><textarea data-f="catatan" placeholder="cth: ada parting clay 10 cm"></textarea></div>
@@ -272,6 +272,11 @@ function readItem(el){
   return o;
 }
 function fillItem(el, d){
+  // draft lama memakai urutan dip/strike: balik menjadi strike/dip
+  if(d.dipstrike && d.strikedip===undefined){
+    const v=d.dipstrike.split('/');
+    d.strikedip = v.length===2 ? v[1].trim()+(d.dipstrike.includes(' / ')?' / ':'/')+v[0].trim() : d.dipstrike;
+  }
   el.querySelectorAll('[data-f]').forEach(i=>{
     const v=d[i.dataset.f]; if(v===undefined) return;
     if(i.type==='radio') i.checked = (i.value===v); else i.value=v;
@@ -531,7 +536,7 @@ async function drawReport(d){
   for(const s of d.seams){
     await card((s.seam||'Seam')+(s.lokasi?' · '+s.lokasi:''),
       [[['Koordinat X',s.x],['Koordinat Y',s.y],['Tebal (m)',s.tebal]],
-       [['Dip / Strike',s.dipstrike],['Kondisi Kontak',s.kontak]]],
+       [['Strike / Dip',s.strikedip],['Kondisi Kontak',s.kontak]]],
       [['Catatan',s.catatan]], photos[s.id], null, P, LW);
   }
   if(RW){ const rx=P+LW+GAP; head('PROFIL LITOLOGI',rx,y0); y=Math.max(y, y0+56+drawLito(rx,RW,y0+56)+18); }
@@ -617,7 +622,7 @@ function summaryText(){
   L.push(`${fmtDate(d.tanggal)} | Shift ${d.shift}`);
   L.push(`Geologist: ${d.nama||'-'} | Area: ${d.area||'-'}`);
   L.push('', '*Pengecekan Seam*');
-  d.seams.forEach((s,i)=>L.push(`${i+1}. ${s.seam||'-'}${s.lokasi?' ('+s.lokasi+')':''}: X ${s.x||'-'} Y ${s.y||'-'}, tebal ${s.tebal||'-'} m, dip/strike ${s.dipstrike||'-'}, kontak ${s.kontak}${s.catatan?'. '+s.catatan:''}`));
+  d.seams.forEach((s,i)=>L.push(`${i+1}. ${s.seam||'-'}${s.lokasi?' ('+s.lokasi+')':''}: X ${s.x||'-'} Y ${s.y||'-'}, tebal ${s.tebal||'-'} m, strike/dip ${s.strikedip||'-'}, kontak ${s.kontak}${s.catatan?'. '+s.catatan:''}`));
   L.push('', '*Pengecekan Geoteknik*');
   if(d.geoIsu==='Tidak') L.push('Tidak ada isu geoteknik');
   d.geos.forEach((g,i)=>L.push(`${i+1}. ${g.lokasi||'-'}: [${(g.status||'Aman').toUpperCase()}] crack ${g.crack}, air ${g.air}${g.rekom?'. Rekomendasi: '+g.rekom:''}`));
