@@ -383,10 +383,14 @@ function drawAnn(x, ann, W_, H_){
       x.stroke(); return;
     }
     if(a.t==='text'){
-      const [px,py]=P_(a.p[0]); const fs=Math.max(14,a.w*D*5);
-      x.font=`700 ${fs}px ${FONT}`; x.textBaseline='middle';
-      x.lineWidth=fs/6; x.strokeStyle=(a.c==='#000000')?'#ffffff':'#000000'; x.strokeText(a.s,px,py);
-      x.fillStyle=a.c; x.fillText(a.s,px,py); x.textBaseline='top'; return;
+      const [px,py]=P_(a.p[0]); let fs=D*(a.w<0.006?0.055:a.w<0.012?0.065:0.08);
+      const m=D*0.012; x.font=`700 ${fs}px ${FONT}`;
+      let tw=x.measureText(a.s).width;
+      if(tw>W_-2*m){ fs*=(W_-2*m)/tw; x.font=`700 ${fs}px ${FONT}`; tw=x.measureText(a.s).width; }
+      const tx=Math.max(m,Math.min(px,W_-m-tw)), ty=Math.max(m+fs*0.6,Math.min(py,H_-m-fs*0.6));
+      x.textBaseline='middle'; x.lineWidth=fs/5;
+      x.strokeStyle=['#ff1744','#2979ff','#000000'].includes(a.c)?'#ffffff':'#000000'; x.strokeText(a.s,tx,ty);
+      x.fillStyle=a.c; x.fillText(a.s,tx,ty); x.textBaseline='top'; return;
     }
     const [x1,y1]=P_(a.p[0]), [x2,y2]=P_(a.p[1]);
     x.beginPath();
@@ -477,12 +481,27 @@ function wrap(ctx, text, maxW){
 function loadImg(src){ return new Promise(r=>{ const i=new Image(); i.onload=()=>r(i); i.onerror=()=>r(null); i.src=src; }); }
 function rr(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x,y,w,h,r) : ctx.rect(x,y,w,h); }
 
+// susun foto per baris (maks 3) tanpa dipotong: rasio asli, tinggi sama dalam satu baris
+function photoRows(ims, w, gap=14, maxH=620){
+  const n=ims.length, nr=Math.ceil(n/3), rows=[]; let k=0;
+  for(let i=0;i<nr;i++){
+    const r=ims.slice(k, k+Math.ceil((n-k)/(nr-i))); k+=r.length;
+    const g=gap*(r.length-1), h=Math.min(maxH,(w-g)/r.reduce((a,m)=>a+m.width/m.height,0));
+    rows.push({r, h, x:(w-g-r.reduce((a,m)=>a+m.width/m.height*h,0))/2});
+  }
+  return rows;
+}
 async function drawReport(d){
+  const H=(await paintReport(d,1)).y;
+  return (await paintReport(d,H)).cv;
+}
+async function paintReport(d, H){
   const lito=d.lito.filter(r=>parseFloat(r.tebal)>0);
   W = lito.length ? 1440 : 1080;
-  const cv=document.createElement('canvas'); cv.width=W; cv.height=8000;
-  const ctx=cv.getContext('2d');
-  ctx.fillStyle=C.bg; ctx.fillRect(0,0,W,cv.height);
+  const cv=document.createElement('canvas'); const K=Math.min(1,Math.sqrt(16e6/(W*H))); // batas ukuran kanvas di iPhone
+  cv.width=Math.floor(W*K); cv.height=Math.max(1,Math.floor(H*K));
+  const ctx=cv.getContext('2d'); ctx.scale(K,K);
+  ctx.fillStyle=C.bg; ctx.fillRect(0,0,W,H);
   ctx.textBaseline='top';
   let y=0;
 
@@ -503,14 +522,14 @@ async function drawReport(d){
   async function card(title, rows, longs, photoList, badge, cx=P, cw=W-2*P){
     const pad=24, innerW=cw-2*pad;
     const ims=(await Promise.all((photoList||[]).map(async it=>loadImg(await pOut(it))))).filter(Boolean);
-    const gap=12, per=cw>700?3:2, pw=(innerW-gap*(per-1))/per, ph=pw*0.75, prow=Math.ceil(ims.length/per);
+    const gap=14, prs=photoRows(ims,innerW,gap);
     // ukur dulu
     ctx.font=`600 25px ${FONT}`;
     let h=pad+(title?44:0);
     rows.forEach(r=>{ const colW=(innerW-20)/r.length; h+=Math.max(...r.map(([k,v])=>26+wrap(ctx,v||'-',colW).length*32))+14; });
     longs.forEach(([k,v])=>{ if(v) h+=(k?26:0)+wrap(ctx,v,innerW).length*32+14; });
-    if(prow) h+=prow*(ph+gap)+6;
-    h+=pad-14;
+    prs.forEach(r=>h+=r.h+gap);
+    h+=pad-14+(prs.length?6:0);
     // gambar
     ctx.fillStyle='#fff'; rr(ctx,cx,y,cw,h,14); ctx.fill(); ctx.strokeStyle=C.line; ctx.lineWidth=2; ctx.stroke();
     ctx.fillStyle=C.pri; ctx.font=`700 27px ${FONT}`; if(title) ctx.fillText(title,cx+pad,y+pad);
@@ -520,11 +539,12 @@ async function drawReport(d){
     rows.forEach(r=>{ const colW=(innerW-20)/r.length; let mh=0;
       r.forEach(([k,v],i)=>{ mh=Math.max(mh,kv(cx+pad+i*(colW+20),yy,k,v,colW)); }); yy+=mh+14; });
     longs.forEach(([k,v])=>{ if(v) yy+=kv(cx+pad,yy,k,v,innerW)+14; });
-    ims.forEach((im,i)=>{
-      const px=cx+pad+(i%per)*(pw+gap), py=yy+6+Math.floor(i/per)*(ph+gap);
-      const sc=Math.max(pw/im.width, ph/im.height), sw=pw/sc, sh=ph/sc;
-      ctx.save(); rr(ctx,px,py,pw,ph,10); ctx.clip();
-      ctx.drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,px,py,pw,ph); ctx.restore();
+    yy+=6;
+    prs.forEach(({r,h:ph,x})=>{
+      let px=cx+pad+x;
+      r.forEach(im=>{ const pw=im.width/im.height*ph;
+        ctx.save(); rr(ctx,px,yy,pw,ph,10); ctx.clip(); ctx.drawImage(im,px,yy,pw,ph); ctx.restore(); px+=pw+gap; });
+      yy+=ph+gap;
     });
     y+=h+18;
   }
@@ -537,9 +557,13 @@ async function drawReport(d){
     await card((s.seam||'Seam')+(s.lokasi?' · '+s.lokasi:''),
       [[['Koordinat X',s.x],['Koordinat Y',s.y],['Tebal (m)',s.tebal]],
        [['Strike / Dip',s.strikedip],['Kondisi Kontak',s.kontak]]],
-      [['Catatan',s.catatan]], photos[s.id], null, P, LW);
+      [['Catatan',s.catatan]], RW?null:photos[s.id], null, P, LW);
   }
   if(RW){ const rx=P+LW+GAP; head('PROFIL LITOLOGI',rx,y0); y=Math.max(y, y0+56+drawLito(rx,RW,y0+56)+18); }
+  // dengan profil litologi kolom seam sempit, jadi foto diberi lebar penuh di bawahnya
+  const sf=RW?d.seams.filter(s=>(photos[s.id]||[]).length):[];
+  if(sf.length){ y+=10; section('FOTO SEAM');
+    for(const s of sf) await card((s.seam||'Seam')+(s.lokasi?' · '+s.lokasi:''),[],[],photos[s.id],null); }
   y+=10;
   // Geoteknik
   section('PENGECEKAN GEOTEKNIK');
@@ -587,9 +611,7 @@ async function drawReport(d){
   y+=6; ctx.fillStyle=C.mut; ctx.font=`400 20px ${FONT}`;
   ctx.fillText('Dibuat '+new Date().toLocaleString('id-ID'),P,y); y+=50;
 
-  const out=document.createElement('canvas'); out.width=W; out.height=y;
-  out.getContext('2d').drawImage(cv,0,0);
-  return out;
+  return {cv, y:Math.ceil(y)};
 }
 
 async function generate(){
