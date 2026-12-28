@@ -346,8 +346,8 @@ async function drawReport(d){
 
   const head=(t,x,yy)=>{ ctx.fillStyle=C.acc; ctx.fillRect(x,yy+4,8,32); ctx.fillStyle=C.pri; ctx.font=`700 30px ${FONT}`; ctx.fillText(t,x+20,yy+4); };
   const section=(t)=>{ head(t,P,y); y+=56; };
-  const kv=(x,yy,k,v,w)=>{ ctx.fillStyle=C.mut; ctx.font=`600 20px ${FONT}`; ctx.fillText(k,x,yy);
-    ctx.fillStyle=C.txt; ctx.font=`600 25px ${FONT}`; const ls=wrap(ctx,v||'-',w); ls.forEach((l,i)=>ctx.fillText(l,x,yy+26+i*32)); return 26+ls.length*32; };
+  const kv=(x,yy,k,v,w)=>{ const o=k?26:0; ctx.fillStyle=C.mut; ctx.font=`600 20px ${FONT}`; if(k) ctx.fillText(k,x,yy);
+    ctx.fillStyle=C.txt; ctx.font=`600 25px ${FONT}`; const ls=wrap(ctx,v||'-',w); ls.forEach((l,i)=>ctx.fillText(l,x,yy+o+i*32)); return o+ls.length*32; };
 
   // card generik: fields = array baris [[k,v],[k,v]] ; teks panjang di bawah
   async function card(title, rows, longs, photoList, badge, cx=P, cw=W-2*P){
@@ -358,7 +358,7 @@ async function drawReport(d){
     ctx.font=`600 25px ${FONT}`;
     let h=pad+(title?44:0);
     rows.forEach(r=>{ const colW=(innerW-20)/r.length; h+=Math.max(...r.map(([k,v])=>26+wrap(ctx,v||'-',colW).length*32))+14; });
-    longs.forEach(([k,v])=>{ if(v) h+=26+wrap(ctx,v,innerW).length*32+14; });
+    longs.forEach(([k,v])=>{ if(v) h+=(k?26:0)+wrap(ctx,v,innerW).length*32+14; });
     if(prow) h+=prow*(ph+gap)+6;
     h+=pad-14;
     // gambar
