@@ -60,8 +60,13 @@
   #editor .bar .sw{width:28px;height:28px;padding:0;border-radius:50%;border:2px solid #fff3}
   #editor .bar .sw.on{border-color:var(--acc);outline:2px solid var(--acc)}
   #editor .bar .sep{width:1px;height:24px;background:#fff3;margin:0 3px}
+  #editor .selbar{display:flex;gap:6px;align-items:center;height:52px;padding:0 8px;background:#16202b;color:#cfd8e3;font-size:13px;flex:none}
+  #edTxt{flex:1;min-width:0;font-size:16px;padding:7px 10px}
+  #edSelBtns{display:flex;gap:6px;margin-left:auto}
+  #editor .selbar button{border:0;border-radius:7px;min-width:42px;height:38px;padding:0 11px;font:inherit;font-size:15px;font-weight:700;background:#33404f;color:#fff;cursor:pointer}
+  #editor .selbar .del{background:var(--bad);font-size:13px}
   #editor .stage{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:8px;min-height:0}
-  #edCv{touch-action:none;background:#fff}
+  #edCv{touch-action:none;background:#fff;user-select:none;-webkit-user-select:none}
   #editor .act{display:flex;gap:8px;padding:8px;background:#1f2a37}
   #editor .act button{flex:1}
   .lt-row{display:grid;grid-template-columns:1.3fr .7fr 2fr auto;gap:6px;margin-bottom:6px;align-items:center}
@@ -158,6 +163,7 @@
 <div id="toast"></div>
 <div id="editor">
   <div class="bar" id="edTools">
+    <button type="button" data-t="move">✋ Geser</button>
     <button type="button" data-t="pen" class="on">✏️ Bebas</button>
     <button type="button" data-t="line">／ Garis</button>
     <button type="button" data-t="arrow">➜ Panah</button>
@@ -177,7 +183,16 @@
     <button type="button" data-w="0.016">Tebal</button>
     <span class="sep"></span>
     <button type="button" onclick="edUndo()">↶ Undo</button>
-    <button type="button" onclick="edClear()">Hapus Coretan</button>
+    <button type="button" onclick="edClear()">Hapus semua</button>
+  </div>
+  <div class="selbar">
+    <span id="edHint"></span>
+    <input id="edTxt" placeholder="Tulis label di sini" maxlength="60" autocomplete="off" enterkeyhint="done">
+    <span id="edSelBtns">
+      <button type="button" onclick="edSize(1/1.15)" title="Perkecil">−</button>
+      <button type="button" onclick="edSize(1.15)" title="Perbesar">+</button>
+      <button type="button" class="del" onclick="edDelete()">Hapus</button>
+    </span>
   </div>
   <div class="stage"><canvas id="edCv"></canvas></div>
   <div class="act">
@@ -371,6 +386,14 @@ async function pOut(it){
   return it._out;
 }
 // koordinat shape disimpan relatif (0..1) terhadap ukuran foto, tebal garis relatif sisi terpanjang
+const textSize = a => a.fs || (a.w<0.006?0.055:a.w<0.012?0.065:0.08);
+// ukuran dan posisi label, dijaga agar selalu muat di dalam foto (x kiri, y tengah)
+function textBox(x, a, W_, H_){
+  const D=Math.max(W_,H_), m=D*0.012; let fs=D*textSize(a);
+  x.font=`700 ${fs}px ${FONT}`; let w=x.measureText(a.s).width;
+  if(w>W_-2*m){ fs*=(W_-2*m)/w; x.font=`700 ${fs}px ${FONT}`; w=x.measureText(a.s).width; }
+  return {fs, w, x:Math.max(m,Math.min(a.p[0][0]*W_,W_-m-w)), y:Math.max(m+fs*0.6,Math.min(a.p[0][1]*H_,H_-m-fs*0.6))};
+}
 function drawAnn(x, ann, W_, H_){
   const D=Math.max(W_,H_);
   x.lineCap='round'; x.lineJoin='round';
@@ -383,11 +406,7 @@ function drawAnn(x, ann, W_, H_){
       x.stroke(); return;
     }
     if(a.t==='text'){
-      const [px,py]=P_(a.p[0]); let fs=D*(a.w<0.006?0.055:a.w<0.012?0.065:0.08);
-      const m=D*0.012; x.font=`700 ${fs}px ${FONT}`;
-      let tw=x.measureText(a.s).width;
-      if(tw>W_-2*m){ fs*=(W_-2*m)/tw; x.font=`700 ${fs}px ${FONT}`; tw=x.measureText(a.s).width; }
-      const tx=Math.max(m,Math.min(px,W_-m-tw)), ty=Math.max(m+fs*0.6,Math.min(py,H_-m-fs*0.6));
+      const {x:tx,y:ty,fs}=textBox(x,a,W_,H_); // sekaligus mengatur font
       x.textBaseline='middle'; x.lineWidth=fs/5;
       x.strokeStyle=['#ff1744','#2979ff','#000000'].includes(a.c)?'#ffffff':'#000000'; x.strokeText(a.s,tx,ty);
       x.fillStyle=a.c; x.fillText(a.s,tx,ty); x.textBaseline='top'; return;
@@ -408,59 +427,165 @@ function drawAnn(x, ann, W_, H_){
     if(a.t==='ellipse'){ x.ellipse((x1+x2)/2,(y1+y2)/2,Math.abs(x2-x1)/2||1,Math.abs(y2-y1)/2||1,0,0,Math.PI*2); x.stroke(); }
   });
 }
-const ED={id:null,i:0,img:null,ann:[],tool:'pen',c:'#ff1744',w:0.008,cur:null};
-const edCv=document.getElementById('edCv'), edX=edCv.getContext('2d');
+const ED={id:null,i:0,img:null,ann:[],tool:'pen',c:'#ff1744',w:0.008,cur:null,sel:-1,drag:null,hist:[],pid:null,start:''};
+const edCv=document.getElementById('edCv'), edX=edCv.getContext('2d'), edTxt=document.getElementById('edTxt');
+const edClone=o=>JSON.parse(JSON.stringify(o));
 async function edOpen(id,i){
-  const it=photos[id][i]; ED.id=id; ED.i=i; ED.img=await loadImg(pSrc(it));
-  ED.ann=JSON.parse(JSON.stringify(typeof it==='string'?[]:(it.ann||[])));
-  edCv.width=ED.img.width; edCv.height=ED.img.height;
-  document.getElementById('editor').style.display='flex'; edFit(); edDraw();
+  const it=photos[id][i], img=await loadImg(pSrc(it)); if(!img){ toast('Foto tidak bisa dibuka'); return; }
+  Object.assign(ED,{id,i,img,ann:edClone(typeof it==='string'?[]:(it.ann||[])),cur:null,drag:null,pid:null,hist:[]});
+  ED.start=JSON.stringify(ED.ann);
+  edCv.width=img.width; edCv.height=img.height;
+  document.getElementById('editor').style.display='flex';
+  edSelect(-1); edFit(); edDraw();
 }
 function edFit(){ // perbesar kanvas agar memenuhi layar
   if(!ED.img) return; const st=document.querySelector('#editor .stage');
-  const k=Math.min((st.clientWidth-16)/edCv.width,(st.clientHeight-16)/edCv.height);
+  const k=Math.max(0.05,Math.min((st.clientWidth-16)/edCv.width,(st.clientHeight-16)/edCv.height));
   edCv.style.width=(edCv.width*k)+'px'; edCv.style.height=(edCv.height*k)+'px';
 }
-window.addEventListener('resize',()=>{ if(document.getElementById('editor').style.display==='flex') edFit(); });
-function edDraw(){
-  edX.drawImage(ED.img,0,0);
-  drawAnn(edX, ED.cur?ED.ann.concat([ED.cur]):ED.ann, edCv.width, edCv.height);
+window.addEventListener('resize',()=>{ if(document.getElementById('editor').style.display==='flex'){ edFit(); edDraw(); } });
+const edPx=()=>edCv.width/(edCv.getBoundingClientRect().width||1); // piksel foto per piksel layar
+
+// kotak pembatas coretan dalam piksel foto: [x, y, lebar, tinggi]
+function edBox(a){
+  if(a.t==='text'){ const b=textBox(edX,a,edCv.width,edCv.height); return [b.x,b.y-b.fs*0.6,Math.max(b.w,b.fs),b.fs*1.2]; }
+  const xs=a.p.map(q=>q[0]*edCv.width), ys=a.p.map(q=>q[1]*edCv.height), x=Math.min(...xs), y=Math.min(...ys);
+  return [x,y,Math.max(...xs)-x,Math.max(...ys)-y];
 }
+function edDraw(){
+  edX.drawImage(ED.img,0,0,edCv.width,edCv.height);
+  drawAnn(edX, ED.cur?ED.ann.concat([ED.cur]):ED.ann, edCv.width, edCv.height);
+  const a=ED.ann[ED.sel]; if(!a) return;
+  const k=edPx(), m=6*k, [x,y,w,h]=edBox(a);
+  edX.save(); edX.lineCap='butt'; edX.setLineDash([6*k,4*k]);
+  [['#000',3.5],['#fff',1.8]].forEach(([c,l])=>{ edX.strokeStyle=c; edX.lineWidth=l*k; edX.strokeRect(x-m,y-m,w+2*m,h+2*m); });
+  edX.setLineDash([]);
+  if(edHandles(a)) a.p.forEach(q=>{ edX.beginPath(); edX.arc(q[0]*edCv.width,q[1]*edCv.height,8*k,0,7); edX.fillStyle='#fff'; edX.fill(); edX.strokeStyle='#e0a526'; edX.lineWidth=3*k; edX.stroke(); });
+  edX.restore();
+}
+const edHandles=a=>['line','arrow','rect','ellipse'].includes(a.t);
 function edPos(e){
   const r=edCv.getBoundingClientRect();
   return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height].map(v=>Math.round(Math.min(1,Math.max(0,v))*10000)/10000);
 }
+// cari coretan di posisi ketukan; yang paling atas didahulukan
+function edHit(q, onlyText){
+  const X=q[0]*edCv.width, Y=q[1]*edCv.height, tol=14*edPx();
+  const seg=(a,b)=>{ const ax=a[0]*edCv.width, ay=a[1]*edCv.height, dx=b[0]*edCv.width-ax, dy=b[1]*edCv.height-ay, L=dx*dx+dy*dy;
+    const t=L?Math.max(0,Math.min(1,((X-ax)*dx+(Y-ay)*dy)/L)):0; return Math.hypot(X-ax-t*dx,Y-ay-t*dy); };
+  const inBox=(a,m)=>{ const [x,y,w,h]=edBox(a); return X>=x-m&&X<=x+w+m&&Y>=y-m&&Y<=y+h+m; };
+  const near=a=>{
+    if(a.t==='text') return inBox(a,tol*0.6);
+    const t=tol+a.w*Math.max(edCv.width,edCv.height)/2;
+    if(a.t==='rect'){ const [[x1,y1],[x2,y2]]=a.p, c=[[x1,y1],[x2,y1],[x2,y2],[x1,y2]]; return c.some((p,i)=>seg(p,c[(i+1)%4])<t); }
+    if(a.t==='ellipse') return inBox(a,t);
+    return a.p.length<2 ? seg(a.p[0],a.p[0])<t : a.p.some((p,i)=>i&&seg(a.p[i-1],p)<t);
+  };
+  for(let i=ED.ann.length-1;i>=0;i--) if((!onlyText||ED.ann[i].t==='text')&&near(ED.ann[i])) return i;
+  if(!onlyText) for(let i=ED.ann.length-1;i>=0;i--) if(ED.ann[i].t==='rect'&&inBox(ED.ann[i],0)) return i;
+  return -1;
+}
+function edSnap(){ ED.hist.push(JSON.stringify(ED.ann)); if(ED.hist.length>50) ED.hist.shift(); }
+function edSelect(i){
+  // label yang dibiarkan kosong dibuang
+  const old=ED.ann[ED.sel];
+  if(old && ED.sel!==i && old.t==='text' && !old.s.trim()){ ED.ann.splice(ED.sel,1); if(i>ED.sel) i--; }
+  ED.sel=i; const a=ED.ann[i], show=(id,on)=>document.getElementById(id).style.display=on?'':'none';
+  show('edHint',!a); show('edSelBtns',!!a); show('edTxt',!!a&&a.t==='text');
+  if(a && a.t==='text') edTxt.value=a.s; else edTxt.blur();
+}
+function edTool(t){
+  ED.tool=t; document.querySelectorAll('#edTools [data-t]').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
+  document.getElementById('edHint').textContent = t==='text' ? 'Ketuk foto di posisi label.' : t==='move' ? 'Ketuk teks atau coretan, lalu geser.' : 'Tarik di atas foto untuk menggambar. Pilih Geser untuk memindahkan.';
+  edCv.style.cursor = t==='move'?'default':t==='text'?'text':'crosshair';
+}
 edCv.addEventListener('pointerdown',e=>{
+  if(ED.pid!==null) return; // abaikan jari kedua
+  e.preventDefault(); ED.pid=e.pointerId; try{ edCv.setPointerCapture(e.pointerId); }catch(_){}
   const q=edPos(e);
-  if(ED.tool==='text'){
-    const s_=prompt('Tulis teks label:');
-    if(s_){ ED.ann.push({t:'text',c:ED.c,w:ED.w,p:[q],s:s_}); edDraw(); }
-    return;
+  if(ED.tool==='move'||ED.tool==='text'){
+    const s=ED.ann[ED.sel]; let end=-1;
+    if(ED.tool==='move'&&s&&edHandles(s)) end=s.p.findIndex(p=>Math.hypot((p[0]-q[0])*edCv.width,(p[1]-q[1])*edCv.height)<18*edPx());
+    if(end<0){ if(document.activeElement===edTxt) edTxt.blur(); edSelect(edHit(q,ED.tool==='text')); }
+    const a=ED.ann[ED.sel];
+    if(a){
+      if(a.t==='text'){ const b=textBox(edX,a,edCv.width,edCv.height); ED.drag={q,end,p:[[b.x/edCv.width,b.y/edCv.height]],moved:false}; }
+      else ED.drag={q,end,p:edClone(a.p),moved:false};
+    } else if(ED.tool==='text') ED.drag={q,add:true};
+    edDraw(); return;
   }
-  edCv.setPointerCapture(e.pointerId);
-  ED.cur = ED.tool==='pen' ? {t:'pen',c:ED.c,w:ED.w,p:[q]} : {t:ED.tool,c:ED.c,w:ED.w,p:[q,q]};
-  edDraw();
+  edSelect(-1);
+  ED.cur = {t:ED.tool,c:ED.c,w:ED.w,p:ED.tool==='pen'?[q]:[q,q]}; edDraw();
 });
 edCv.addEventListener('pointermove',e=>{
-  if(!ED.cur) return; const q=edPos(e);
-  if(ED.cur.t==='pen') ED.cur.p.push(q); else ED.cur.p[1]=q;
+  if(ED.pid===null){ if(ED.tool==='move'&&e.pointerType==='mouse') edCv.style.cursor=edHit(edPos(e))>=0?'move':'default'; return; }
+  if(e.pointerId!==ED.pid) return;
+  const q=edPos(e), g=ED.drag;
+  if(ED.cur){ if(ED.cur.t==='pen') ED.cur.p.push(q); else ED.cur.p[1]=q; edDraw(); return; }
+  if(!g||g.add) return;
+  let dx=q[0]-g.q[0], dy=q[1]-g.q[1];
+  if(!g.moved){ if(Math.hypot(dx*edCv.width,dy*edCv.height)<4*edPx()) return; g.moved=true; edSnap(); }
+  const a=ED.ann[ED.sel]; if(!a) return;
+  if(g.end>=0) a.p[g.end]=q;
+  else {
+    if(a.t!=='text'){ // jaga agar coretan tidak keluar dari foto
+      const xs=g.p.map(p=>p[0]), ys=g.p.map(p=>p[1]);
+      dx=Math.max(-Math.min(...xs),Math.min(1-Math.max(...xs),dx)); dy=Math.max(-Math.min(...ys),Math.min(1-Math.max(...ys),dy));
+    }
+    a.p=g.p.map(p=>[p[0]+dx,p[1]+dy]);
+    if(a.t==='text'){ const b=textBox(edX,a,edCv.width,edCv.height); a.p=[[b.x/edCv.width,b.y/edCv.height]]; }
+  }
   edDraw();
 });
-['pointerup','pointercancel'].forEach(t=>edCv.addEventListener(t,()=>{ if(ED.cur){ ED.ann.push(ED.cur); ED.cur=null; edDraw(); } }));
-function edUndo(){ ED.ann.pop(); edDraw(); }
-function edClear(){ if(ED.ann.length && confirm('Hapus semua coretan di foto ini? Foto asli tetap.')){ ED.ann=[]; edDraw(); } }
+['pointerup','pointercancel'].forEach(t=>edCv.addEventListener(t,e=>{
+  if(e.pointerId!==ED.pid) return; ED.pid=null;
+  const g=ED.drag, c=ED.cur; ED.drag=ED.cur=null;
+  if(c){
+    const [a,b]=c.p, tiny=c.t!=='pen'&&Math.hypot((a[0]-b[0])*edCv.width,(a[1]-b[1])*edCv.height)<6*edPx();
+    if(!tiny&&t==='pointerup'){ edSnap(); ED.ann.push(c); }
+  }
+  if(g&&g.add&&t==='pointerup'){ // label baru: langsung terpilih, bisa diketik dan digeser
+    edSnap(); ED.ann.push({t:'text',c:ED.c,w:ED.w,p:[g.q],s:''});
+    edTool('move'); edSelect(ED.ann.length-1); edTxt.focus();
+  }
+  edDraw();
+}));
+let edTyping=false;
+edTxt.addEventListener('focus',()=>{ edTyping=false; });
+edTxt.addEventListener('input',()=>{
+  const a=ED.ann[ED.sel]; if(!a||a.t!=='text') return;
+  if(!edTyping){ edTyping=true; if(a.s) edSnap(); }
+  a.s=edTxt.value; edDraw();
+});
+edTxt.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); edTxt.blur(); } });
+function edSize(k){
+  const a=ED.ann[ED.sel]; if(!a) return; edSnap();
+  if(a.t==='text') a.fs=Math.max(0.025,Math.min(0.2,textSize(a)*k)); else a.w=Math.max(0.002,Math.min(0.04,a.w*k));
+  edDraw();
+}
+function edDelete(){ if(!ED.ann[ED.sel]) return; edSnap(); ED.ann.splice(ED.sel,1); ED.sel=-1; edSelect(-1); edDraw(); }
+function edUndo(){ if(!ED.hist.length) return; ED.ann=JSON.parse(ED.hist.pop()); ED.sel=-1; edSelect(-1); edDraw(); }
+function edClear(){ if(ED.ann.length && confirm('Hapus semua coretan di foto ini? Foto asli tetap.')){ edSnap(); ED.ann=[]; ED.sel=-1; edSelect(-1); edDraw(); } }
 function edClose(ok){
+  edSelect(-1);
+  if(!ok && JSON.stringify(ED.ann)!==ED.start && !confirm('Buang perubahan di foto ini?')){ edDraw(); return; }
   if(ok){ const it=photos[ED.id][ED.i]; photos[ED.id][ED.i]={src:pSrc(it),ann:ED.ann}; showThumb(ED.id); save(); }
   document.getElementById('editor').style.display='none';
 }
 document.getElementById('edTools').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b) return;
-  const grp=b.dataset.t?'t':b.dataset.c?'c':b.dataset.w?'w':null; if(!grp) return;
+  if(b.dataset.t){ edSelect(-1); edTool(b.dataset.t); edDraw(); return; }
+  const grp=b.dataset.c?'c':b.dataset.w?'w':null; if(!grp) return;
   document.querySelectorAll(`#edTools [data-${grp}]`).forEach(x=>x.classList.toggle('on',x===b));
-  if(grp==='t') ED.tool=b.dataset.t;
-  if(grp==='c') ED.c=b.dataset.c;
-  if(grp==='w') ED.w=+b.dataset.w;
+  ED[grp]=grp==='c'?b.dataset.c:+b.dataset.w;
+  const a=ED.ann[ED.sel]; if(a){ edSnap(); a[grp]=ED[grp]; if(grp==='w') delete a.fs; edDraw(); } // ubah juga coretan terpilih
 });
+document.addEventListener('keydown',e=>{
+  if(document.getElementById('editor').style.display!=='flex'||document.activeElement===edTxt) return;
+  if(e.key==='Delete'||e.key==='Backspace'){ e.preventDefault(); edDelete(); }
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){ e.preventDefault(); edUndo(); }
+});
+edTool('pen');
 
 /* ---------- Gambar report (Canvas) ---------- */
 let W=1080; const P=40, FONT='system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
